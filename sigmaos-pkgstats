@@ -126,9 +126,13 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Check if pacman is available
-if ! command -v pacman >/dev/null 2>&1; then
-    err "pacman not found"
+# SigmaOS backend detection: prefer the native sigmaos-pacman CLI when
+# present. It reads the SigmaOS localdb instead of the system pacman db.
+USE_SIGMAOS=false
+if command -v sigmaos-pacman >/dev/null 2>&1; then
+    USE_SIGMAOS=true
+elif ! command -v pacman >/dev/null 2>&1; then
+    err "Neither sigmaos-pacman nor pacman found"
     exit 1
 fi
 
@@ -254,6 +258,119 @@ EOF
 
     success "Statistics exported to $output_file"
 }
+
+# SigmaOS backend overrides — redefine the report functions to use
+# sigmaos-pacman (localdb) instead of system pacman.
+if [[ "$USE_SIGMAOS" == true ]]; then
+    LOCALDB="${SIGMAOS_LOCALDB:-/var/lib/sigmaos/pacman/local}"
+
+    sigmaos_names() { sigmaos-pacman list 2>/dev/null | awk '{print $1}'; }
+
+    # Installed size from a package's localdb desc (%ISIZE%).
+    sigmaos_isize() {
+        local d
+        d="$(find "$LOCALDB" -mindepth 2 -maxdepth 2 -name desc \
+             -path "*/$1/desc" 2>/dev/null | head -1)"
+        [[ -f "$d" ]] || return 0
+        awk '/^%ISIZE%/{getline; print; exit}' "$d"
+    }
+
+    get_package_stats() {
+        local total
+        total="$(sigmaos_names | wc -l)"
+        local installed_size
+        installed_size="$(du -sh "$LOCALDB" 2>/dev/null | cut -f1 || echo "unknown")"
+        echo "Package Statistics:"
+        echo "  Total packages: $total"
+        echo "  Localdb size: $installed_size"
+        echo ""
+    }
+
+    get_repo_stats() {
+        # The localdb doesn't record origin repos; report honestly.
+        local total
+        total="$(sigmaos_names | wc -l)"
+        echo "Packages by Repository:"
+        echo "  local ($total)"
+        echo ""
+    }
+
+    get_top_packages() {
+        local limit="${1:-20}"
+        echo "Top $limit Largest Packages:"
+        sigmaos_names | while read -r pkg; do
+            echo "$pkg $(sigmaos_isize "$pkg")"
+        done | sort -k2 -rn | head -"$limit"
+        echo ""
+    }
+
+    get_orphans() {
+        echo "Orphaned Packages:"
+        local out count
+        out="$(sigmaos-pacman orphans 2>/dev/null | awk '{print $1}')"
+        if [[ -z "$out" ]]; then
+            echo "  None"
+            count=0
+        else
+            echo "$out" | sed 's/^/  /'
+            count="$(echo "$out" | wc -l)"
+        fi
+        echo "  Total: $count orphaned packages"
+        echo ""
+    }
+
+    get_updates() {
+        echo "Available Updates:"
+        local out
+        out="$(sigmaos-pacman checkupdates 2>/dev/null)"
+        if [[ -z "$out" || "$out" == "System is up to date" ]]; then
+            echo "  System is up to date"
+        else
+            local count
+            count="$(echo "$out" | wc -l)"
+            echo "  Total updates: $count"
+            echo "$out" | head -20
+            if [[ $count -gt 20 ]]; then
+                echo "  ... and $((count - 20)) more"
+            fi
+        fi
+        echo ""
+    }
+
+    export_stats() {
+        local format="$1"
+        local output_file="sigmaos-stats.$format"
+        info "Exporting statistics to $output_file..."
+        local total
+        total="$(sigmaos_names | wc -l)"
+        case "$format" in
+            json)
+                cat > "$output_file" <<EOF
+{
+  "timestamp": "$(date -Iseconds)",
+  "backend": "sigmaos-pacman",
+  "packages": {
+    "total": $total,
+    "localdb": "$LOCALDB"
+  }
+}
+EOF
+                ;;
+            csv)
+                echo "name" > "$output_file"
+                sigmaos-pacman list 2>/dev/null >> "$output_file"
+                ;;
+            text|*)
+                {
+                    get_system_info
+                    get_package_stats
+                    get_repo_stats
+                } > "$output_file"
+                ;;
+        esac
+        success "Statistics exported to $output_file"
+    }
+fi
 
 # Main logic
 if [[ "$SUMMARY" == true ]]; then
