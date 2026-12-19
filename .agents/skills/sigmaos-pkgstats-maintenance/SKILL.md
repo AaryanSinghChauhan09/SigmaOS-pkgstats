@@ -1,6 +1,6 @@
 ---
 name: sigmaos-pkgstats-maintenance
-description: Maintain SigmaOS-pkgstats (sigmaos): Package statistics and reporting. Show package counts, sizes, repository distribution, orphans, and updates. Export statistics in various formats. Inspired by Arch Linux pkgstats.
+description: "Maintain SigmaOS-pkgstats (sigmaos): Package statistics and reporting. Show package counts, sizes, repository distribution, orphans, and updates. Export statistics in various formats. Inspired by Arch Linux pkgstats."
 ---
 
 # SigmaOS-pkgstats Maintenance & Parity Skill
