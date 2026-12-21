@@ -4,7 +4,7 @@ Package statistics and reporting. Show package counts, sizes, repository distrib
 
 ## Overview
 
-`SigmaOS-pkgstats` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-pkgstats` — Package statistics and reporting. Show package counts, sizes, repository distribution, orphans, and updates. Export statistics in various formats. Inspired by Arch Linux pkgstats. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
