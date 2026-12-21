@@ -3,7 +3,7 @@ name = "sigmaos-pkgstats"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS component: SigmaOS-pkgstats"
+description = "Package statistics and reporting. Show package counts, sizes, repository distribution, orphans, and updates. Export statistics in various formats. Inspired by Arch Linux pkgstats."
 [[bin]]
 name = "sigmaos-pkgstats"
 path = "src/main.rs"
